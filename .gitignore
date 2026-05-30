@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local environment and logs
+.env
+deploy/paddleocr-vl/.env
+*.log
+search.log
+*.tmp
+.service.pid
+
+# PaddleOCR-VL local model weights (download via scripts/)
+deploy/paddleocr-vl/models/*
+!deploy/paddleocr-vl/models/.gitkeep
+
+# Demo/test data and generated evaluation outputs
+data_crop/
+data_crop_bak/
+example/
+*.zip
+tests/*.txt
+tests/res*/
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/

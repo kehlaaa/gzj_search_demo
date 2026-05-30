@@ -1,0 +1,3 @@
+# 本地模型权重目录（离线部署）
+# 下载: bash scripts/download_paddleocr_vl_model.sh
+# 校验: bash scripts/verify_paddleocr_vl_model.sh

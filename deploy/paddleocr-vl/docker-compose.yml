@@ -1,0 +1,51 @@
+# PaddleOCR-VL 离线部署（vLLM OpenAI API，本地模型权重）
+#
+# 准备：
+#   cp deploy/paddleocr-vl/.env.example deploy/paddleocr-vl/.env
+#   bash scripts/download_paddleocr_vl_model.sh    # 联网环境执行一次
+#   bash scripts/verify_paddleocr_vl_model.sh     # 校验本地模型
+#
+# 启动：
+#   docker compose -f deploy/paddleocr-vl/docker-compose.yml up -d
+#   curl http://127.0.0.1:8118/v1/models
+
+services:
+  paddleocr-vl-vllm:
+    image: ${VLLM_IMAGE:-swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/vllm/vllm-openai:v0.18.0}
+    container_name: paddleocr-vl-vllm
+    restart: unless-stopped
+    network_mode: host
+    shm_size: "16gb"
+    env_file:
+      - path: .env
+        required: false
+    gpus:
+      - driver: nvidia
+        device_ids: ["${NVIDIA_DEVICE_IDS:-7}"]
+        capabilities: [gpu]
+    volumes:
+      # 本地模型目录（只读挂载，离线推理）
+      - ${PADDLEOCR_VL_MODEL_HOST_DIR:-./models/PaddleOCR-VL}:${PADDLEOCR_VL_MODEL_CONTAINER_PATH:-/models/PaddleOCR-VL}:ro
+    environment:
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
+      TRANSFORMERS_OFFLINE: ${TRANSFORMERS_OFFLINE:-1}
+      HF_HOME: /tmp/hf_empty
+      # 离线模式禁止访问 ModelScope/HuggingFace Hub
+    command:
+      - ${PADDLEOCR_VL_MODEL_CONTAINER_PATH:-/models/PaddleOCR-VL}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "${PADDLEOCR_VL_PORT:-8118}"
+      - --trust-remote-code
+      - --max-model-len
+      - "${VLLM_MAX_MODEL_LEN:-8192}"
+      - --max-num-batched-tokens
+      - "${VLLM_MAX_NUM_BATCHED_TOKENS:-4096}"
+      - --gpu-memory-utilization
+      - "${VLLM_GPU_MEMORY_UTILIZATION:-0.30}"
+      - --no-enable-prefix-caching
+      - --mm-processor-cache-gb
+      - "0"
+      - --served-model-name
+      - ${PADDLEOCR_VL_SERVED_NAME:-PaddleOCR-VL-0.9B}

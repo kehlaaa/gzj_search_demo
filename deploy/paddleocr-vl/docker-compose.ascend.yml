@@ -1,0 +1,57 @@
+# PaddleOCR-VL 离线部署 — 华为昇腾 910B NPU（vLLM-Ascend）
+#
+# 说明：
+#   - 与 NVIDIA 版共用同一份本地模型目录 deploy/paddleocr-vl/models/PaddleOCR-VL
+#   - 需使用适配 910B + CANN 的 vllm-ascend 镜像（按现场版本替换 VLLM_ASCEND_IMAGE）
+#   - 参考：https://docs.vllm.ai/projects/ascend/en/latest/tutorials/models/PaddleOCR-VL.html
+#
+# 准备：
+#   cp deploy/paddleocr-vl/.env.ascend.example deploy/paddleocr-vl/.env
+#   bash scripts/download_paddleocr_vl_model.sh
+#
+# 启动：
+#   docker compose -f deploy/paddleocr-vl/docker-compose.ascend.yml up -d
+
+services:
+  paddleocr-vl-vllm-ascend:
+    image: ${VLLM_ASCEND_IMAGE:-vllm-ascend:latest}
+    container_name: paddleocr-vl-vllm-ascend
+    restart: unless-stopped
+    network_mode: host
+    privileged: true
+    shm_size: "16gb"
+    env_file:
+      - path: .env
+        required: false
+    devices:
+      - /dev/davinci${ASCEND_DEVICE_ID:-0}
+      - /dev/davinci_manager
+      - /dev/devmm_svm
+      - /dev/hisi_hdc
+    volumes:
+      - /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro
+      - /usr/local/dcmi:/usr/local/dcmi:ro
+      - ${PADDLEOCR_VL_MODEL_HOST_DIR:-./models/PaddleOCR-VL}:${PADDLEOCR_VL_MODEL_CONTAINER_PATH:-/models/PaddleOCR-VL}:ro
+    environment:
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
+      TRANSFORMERS_OFFLINE: ${TRANSFORMERS_OFFLINE:-1}
+      ASCEND_RT_VISIBLE_DEVICES: ${ASCEND_DEVICE_ID:-0}
+      VLLM_USE_MODELSCOPE: "False"
+    # 镜像 entrypoint 通常为 vllm serve
+    command:
+      - ${PADDLEOCR_VL_MODEL_CONTAINER_PATH:-/models/PaddleOCR-VL}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "${PADDLEOCR_VL_PORT:-8118}"
+      - --trust-remote-code
+      - --max-model-len
+      - "${VLLM_MAX_MODEL_LEN:-16384}"
+      - --max-num-batched-tokens
+      - "${VLLM_MAX_NUM_BATCHED_TOKENS:-16384}"
+      - --no-enable-prefix-caching
+      - --mm-processor-cache-gb
+      - "0"
+      - --served-model-name
+      - ${PADDLEOCR_VL_SERVED_NAME:-PaddleOCR-VL-0.9B}
+      - --enforce-eager
